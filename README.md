@@ -11,15 +11,15 @@ Modular, toggleable frontend enhancements for [T3 Code](https://github.com/pingd
 Point your agent to `git@github.com:angellindo/t3code-frontend.git` (or this cloned folder) with prompts like:
 
 - **Install on a new machine (Linux, macOS, WSL, or Windows):**
-  > *"Clona `git@github.com:angellindo/t3code-frontend.git` e instala el custom frontend de T3 Code en esta máquina dejándolo listo para usar."*
+  > *"Clone `git@github.com:angellindo/t3code-frontend.git` and install the T3 Code custom frontend on this machine so it is ready to use."*
 - **Disable a feature on this machine only (without turning off the whole custom frontend):**
-  > *"En `t3code-frontend`, apaga la feature `collapsed-icon-rail` en `.env` y recompila."*
+  > *"In `t3code-frontend`, disable the `collapsed-icon-rail` feature in `.env` and rebuild."*
 - **Disable only one sub-behavior:**
-  > *"En `t3code-frontend`, desactiva `fullscreenQuietMode` (o `urgentAlerts` / `themeSafeColors` / `footerUtilities`) de `collapsed-icon-rail` y recompila."*
+  > *"In `t3code-frontend`, disable `fullscreenQuietMode` (or `urgentAlerts` / `themeSafeColors` / `footerUtilities`) for `collapsed-icon-rail` and rebuild."*
 - **Remove a feature completely (e.g., if upstream T3 Code ships it natively):**
-  > *"Remueve completamente la feature `collapsed-icon-rail` de `t3code-frontend` y recompila."*
+  > *"Permanently remove the `collapsed-icon-rail` feature from `t3code-frontend` and rebuild."*
 - **Update after T3 Code Desktop upgrades to a new version (e.g., `v0.1.18`):**
-  > *"Sincroniza `t3code-frontend` con la versión `v0.1.18` de T3 Code y recompila."*
+  > *"Sync `t3code-frontend` with T3 Code `v0.1.18` and rebuild."*
 
 After the agent finishes, the only manual step in T3 Code Desktop is:
 **View → Use Custom Frontend…** → select the exact `dist` path the agent gives you.
