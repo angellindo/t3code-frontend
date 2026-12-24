@@ -1,87 +1,67 @@
 # T3 Code — Custom Frontend Modules
 
-Modular, toggleable frontend enhancements for [T3 Code](https://github.com/pingdotgg/t3code) without maintaining a full fork of the desktop app.
+Modular, toggleable frontend enhancements for [T3 Code](https://github.com/pingdotgg/t3code) without maintaining a full fork of the desktop application.
 
-Each feature lives in its own folder under `features/<id>/` (new files + minimal upstream patch) and is controlled declaratively via `features.json` or `.env`. If upstream T3 Code adopts a feature later—or you simply don't want it on a given machine—you can disable it with one line or delete its folder cleanly.
+> **Agent-First Repository:** You do **not** need to install or configure this manually. Point your AI coding agent (Claude Code, Codex, Antigravity, etc.) at this repository—both [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) contain the complete autonomous runbook to detect your OS and T3 Code version, install prerequisites, build the bundle, verify tests, and hand you the exact folder path for T3 Code Desktop.
 
-## Requirements
-- **Git**
-- **Node.js 22+**
-- **Vite+ (`vp`)**: `curl -fsSL https://vite.plus | bash` (macOS/Linux/WSL) or see [viteplus.dev](https://viteplus.dev) for Windows.
+---
 
-## Quick Start
+## How to Use (via Any AI Agent)
 
-### Linux / macOS / WSL
-```bash
-git clone git@github.com:angellindo/t3code-frontend.git
-cd t3code-frontend
-./scripts/build.sh --test
-```
+Just point your agent to `git@github.com:angellindo/t3code-frontend.git` (or this cloned folder) with any of these prompts:
 
-### Windows (PowerShell)
-```powershell
-git clone git@github.com:angellindo/t3code-frontend.git
-cd t3code-frontend
-.\scripts\build.ps1 -Test
-```
+- **Install on a new machine (Linux, macOS, WSL, or Windows):**
+  > *"Clona `git@github.com:angellindo/t3code-frontend.git`, sigue `AGENTS.md` e instala el custom frontend de T3 Code en esta máquina dejándolo listo para usar."*
+- **Disable a feature on this machine only (without turning off the whole custom frontend):**
+  > *"En `t3code-frontend`, apaga la feature `collapsed-icon-rail` en `.env` y recompila."*
+- **Disable only one sub-behavior:**
+  > *"En `t3code-frontend`, desactiva `fullscreenQuietMode` (o `urgentAlerts` / `themeSafeColors` / `footerUtilities`) de `collapsed-icon-rail` y recompila."*
+- **Remove a feature completely (e.g., if upstream T3 Code ships it natively):**
+  > *"Remueve completamente la feature `collapsed-icon-rail` de `t3code-frontend` siguiendo `AGENTS.md` y recompila."*
+- **Update after T3 Code Desktop upgrades to a new version (e.g., `v0.1.18`):**
+  > *"Sincroniza `t3code-frontend` con la versión `v0.1.18` de T3 Code siguiendo `AGENTS.md` y recompila."*
 
-### Load in T3 Code Desktop
-1. Open T3 Code Desktop (matching the base version in `features.json`, currently `v0.1.17`).
-2. Go to **View → Use Custom Frontend…**
-3. Select the generated `./dist` folder (on WSL, the build script prints the exact `\\wsl.localhost\...` path).
-4. After future rebuilds, press **Ctrl+Shift+R** (or **Cmd+Shift+R** on macOS) in T3 Code to reload the updated bundle.
+After the agent finishes, the only manual step in T3 Code Desktop is:
+**View → Use Custom Frontend…** → select the exact `dist` path the agent gives you.
 
 ---
 
 ## Included Features
 
-| Feature ID | Default | Summary |
-| --- | --- | --- |
-| [`collapsed-icon-rail`](features/collapsed-icon-rail/README.md) | `enabled` | Replaces the `0px` collapsed sidebar on desktop with a `56px` IconRail showing thread groups, live section counts, exact expanded order + provider logos in popovers, human-action alerts (`Alt+Shift+N`), fullscreen quiet mode, and footer utilities (`Back` swap on PRs/Issues). |
+| Feature ID | Default | Sub-options | Summary |
+| --- | --- | --- | --- |
+| [`collapsed-icon-rail`](features/collapsed-icon-rail/README.md) | `enabled` | `urgentAlerts`, `fullscreenQuietMode`, `themeSafeColors`, `footerUtilities` | Replaces the `0px` collapsed sidebar on desktop with a `56px` IconRail showing thread groups, live section counts, exact expanded order + provider logos in popovers, human-action alerts (`Alt+Shift+N`), fullscreen quiet mode, and footer utilities (`Back` swap on PRs/Issues). |
 
 ---
 
-## Turning Features On / Off
+## Repository Architecture
 
-### Option A: `.env` (machine-local, gitignored)
-```bash
-cp .env.example .env
-```
-Disable an entire feature (none of its files or patches are applied):
-```dotenv
-T3CF_FEATURE_COLLAPSED_ICON_RAIL=false
-```
-Or disable only specific sub-options:
-```dotenv
-T3CF_OPT_COLLAPSED_ICON_RAIL_URGENT_ALERTS=false
-T3CF_OPT_COLLAPSED_ICON_RAIL_FULLSCREEN_QUIET_MODE=false
-T3CF_OPT_COLLAPSED_ICON_RAIL_THEME_SAFE_COLORS=false
-T3CF_OPT_COLLAPSED_ICON_RAIL_FOOTER_UTILITIES=false
-```
-
-### Option B: `features.json` (shared across machines)
-Edit `features.<id>.enabled` or `features.<id>.options` in [`features.json`](features.json), then rebuild:
-```bash
-./scripts/build.sh
-```
-
-Check resolved state at any time:
-```bash
-node scripts/lib/apply-features.mjs status
+```text
+t3code-frontend/
+├── AGENTS.md                 # Complete autonomous runbook for AI agents
+├── CLAUDE.md                 # Claude Code entrypoint (@AGENTS.md + core rules)
+├── features.json             # Pinned upstream T3 Code tag + enabled features & options
+├── .env.example              # Machine-local override template (.env / .env.local gitignored)
+├── features/
+│   └── collapsed-icon-rail/
+│       ├── feature.json      # Feature metadata, defaultOptions, tests & patch list
+│       ├── README.md         # Feature details & upstream file footprint
+│       ├── files/            # New files copied verbatim into T3 Code
+│       └── patches/          # Minimal git diff hooks into upstream files
+└── scripts/
+    ├── lib/apply-features.mjs # Deterministic feature & config engine (Node.js)
+    ├── build.sh              # Linux / macOS / WSL build script (--test, --out, --version)
+    ├── build.ps1             # Windows PowerShell build script (-Test, -Out, -Version)
+    └── sync-upstream.sh      # Dry-run & upgrade helper against new T3 Code tags
 ```
 
 ---
 
-## Upgrading When T3 Code Releases a New Version
+## Technical Reference (Scripts & Overrides)
 
-Test all enabled features against a new official tag (for example `v0.1.18`):
-```bash
-./scripts/sync-upstream.sh v0.1.18
-```
-If all patches pass cleanly, update `features.json` and rebuild:
-```bash
-./scripts/sync-upstream.sh v0.1.18 --update
-./scripts/build.sh --test
-```
-
-See [`AGENTS.md`](AGENTS.md) for step-by-step instructions designed for AI coding agents to disable, remove, upgrade, or add features.
+- **Precedence for configuration:** shell environment > `.env.local` > `.env` > `features.json`.
+- **Inspect resolved config:** `node scripts/lib/apply-features.mjs status`
+- **Build (Linux/macOS/WSL):** `./scripts/build.sh --test [--version v0.1.17] [--out /path/to/dist]`
+- **Build (Windows PowerShell):** `.\scripts\build.ps1 -Test [-Version v0.1.17] [-Out C:\path\to\dist]`
+- **Check compatibility with a newer T3 Code tag:** `./scripts/sync-upstream.sh v0.1.18 [--update]`
+- **Requirements (auto-bootstrapped by agents per `AGENTS.md`):** Git, Node.js 22+, and Vite+ (`vp`).

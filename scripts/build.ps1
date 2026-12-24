@@ -1,5 +1,6 @@
 param(
   [string]$Version = "",
+  [string]$Out = "",
   [switch]$Test,
   [switch]$Clean,
   [string]$Reference = ""
@@ -10,13 +11,18 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Resolve-Path (Join-Path $ScriptDir "..")
 $WorkspaceDir = Join-Path $RepoRoot ".workspace\t3code"
-$DistOut = Join-Path $RepoRoot "dist"
+$DistOut = if ($Out -ne "") { $Out } else { Join-Path $RepoRoot "dist" }
 $ApplyScript = Join-Path $RepoRoot "scripts\lib\apply-features.mjs"
 
 foreach ($cmd in @("node", "git", "vp")) {
   if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
     throw "Required command '$cmd' was not found in PATH."
   }
+}
+
+$NodeMajor = [int](& node -p 'process.versions.node.split(".")[0]')
+if ($NodeMajor -lt 22) {
+  throw "Node.js 22+ is required (found $(& node -v))."
 }
 
 $ConfigArgs = @($ApplyScript, "config")
@@ -110,7 +116,13 @@ if (Test-Path $DistOut) {
 New-Item -ItemType Directory -Force -Path $DistOut | Out-Null
 Copy-Item -Recurse -Force (Join-Path $WorkspaceDir "apps\web\dist\*") $DistOut
 
+$IndexHtml = Join-Path $DistOut "index.html"
+if (-not (Test-Path $IndexHtml) -or (Get-Item $IndexHtml).Length -eq 0) {
+  throw "Build finished without a valid $IndexHtml"
+}
+$AbsDistOut = (Resolve-Path $DistOut).Path
+
 Write-Host ""
 Write-Host "Build complete!"
-Write-Host "  Output folder: $DistOut"
+Write-Host "  Output folder: $AbsDistOut"
 Write-Host "  In T3 Code Desktop: View -> Use Custom Frontend... -> select the folder above"

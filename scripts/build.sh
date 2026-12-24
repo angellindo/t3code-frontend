@@ -17,6 +17,7 @@ Usage: ./scripts/build.sh [options]
 
 Options:
   --version <tag>     Override T3 Code upstream version (defaults to features.json / .env)
+  --out <dir>         Output directory for built dist bundle (defaults to ./dist)
   --test              Run unit tests for enabled custom features before building
   --clean             Delete .workspace/t3code and clone fresh before building
   --reference <path>  Optional local git clone to speed up initial clone
@@ -28,6 +29,10 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --version)
       VERSION_OVERRIDE="$2"
+      shift 2
+      ;;
+    --out)
+      DIST_OUT="$2"
       shift 2
       ;;
     --test)
@@ -54,14 +59,30 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Load Vite+ environment if installed via standard installer
+# Load Vite+ and common Node version managers in non-interactive shells
 if [[ -f "$HOME/.config/vite-plus/env" ]]; then
   # shellcheck disable=SC1090
   source "$HOME/.config/vite-plus/env"
 fi
+if ! command -v node >/dev/null 2>&1; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+    # shellcheck disable=SC1090
+    source "$NVM_DIR/nvm.sh"
+  elif [[ -d "$HOME/.volta/bin" ]]; then
+    export PATH="$HOME/.volta/bin:$PATH"
+  elif [[ -d "$HOME/.local/share/fnm" ]]; then
+    export PATH="$HOME/.local/share/fnm:$PATH"
+  fi
+fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "Error: node is required. Install Node.js 22+ or Vite+ (https://viteplus.dev)." >&2
+  echo "Error: node (>= 22) is required. Install Node.js 22+ or Vite+ (https://viteplus.dev)." >&2
+  exit 1
+fi
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+if [[ "$NODE_MAJOR" -lt 22 ]]; then
+  echo "Error: Node.js 22+ is required (found v$(node -v))." >&2
   exit 1
 fi
 if ! command -v git >/dev/null 2>&1; then
@@ -147,11 +168,18 @@ rm -rf "$DIST_OUT"
 mkdir -p "$DIST_OUT"
 cp -R "$WORKSPACE_DIR/apps/web/dist/." "$DIST_OUT/"
 
+if [[ ! -s "$DIST_OUT/index.html" ]]; then
+  echo "Error: build finished without a valid $DIST_OUT/index.html" >&2
+  exit 1
+fi
+
+ABS_DIST_OUT="$(cd "$DIST_OUT" && pwd)"
+
 echo
 echo "Build complete!"
-echo "  Output folder: $DIST_OUT"
+echo "  Output folder: $ABS_DIST_OUT"
 if command -v wslpath >/dev/null 2>&1; then
-  WIN_PATH="$(wslpath -w "$DIST_OUT" 2>/dev/null || true)"
+  WIN_PATH="$(wslpath -w "$ABS_DIST_OUT" 2>/dev/null || true)"
   if [[ -n "$WIN_PATH" ]]; then
     echo "  Windows path:  $WIN_PATH"
   fi
