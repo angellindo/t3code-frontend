@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "upstream": {
+    "repo": "https://github.com/pingdotgg/t3code.git",
+    "version": "v0.1.17"
+  },
+  "features": {
+    "collapsed-icon-rail": {
+      "enabled": true,
+      "options": {
+        "urgentAlerts": true,
+        "fullscreenQuietMode": true,
+        "themeSafeColors": true,
+        "footerUtilities": true
+      }
+    }
+  }
+}

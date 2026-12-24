@@ -1,0 +1,32 @@
+{
+  "id": "collapsed-icon-rail",
+  "name": "Collapsed Sidebar IconRail",
+  "description": "Replaces the 0px collapsed sidebar on desktop with a 56px icon rail showing thread groups, live section counts, human-action alerts, fullscreen quiet mode, and utility footer icons.",
+  "upstreamStatus": "custom",
+  "filesDir": "files",
+  "patches": [
+    "patches/001-integrate-collapsed-icon-rail.patch"
+  ],
+  "configTarget": {
+    "file": "apps/web/src/components/sidebar/collapsedIconRail.config.ts",
+    "exportName": "COLLAPSED_ICON_RAIL_CONFIG",
+    "typeName": "CollapsedIconRailConfig"
+  },
+  "defaultOptions": {
+    "urgentAlerts": true,
+    "fullscreenQuietMode": true,
+    "themeSafeColors": true,
+    "footerUtilities": true
+  },
+  "tests": [
+    "apps/web/src/components/sidebar/collapsedIconRail.logic.test.ts"
+  ],
+  "touchesUpstreamFiles": [
+    "apps/web/src/components/AppSidebarLayout.tsx",
+    "apps/web/src/components/Sidebar.tsx",
+    "apps/web/src/components/ui/dialog.tsx",
+    "apps/web/src/components/ui/sidebar.tsx",
+    "apps/web/src/index.css",
+    "apps/web/src/workspaceTitlebar.ts"
+  ]
+}

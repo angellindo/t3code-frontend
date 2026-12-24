@@ -1,0 +1,290 @@
+diff --git a/apps/web/src/components/AppSidebarLayout.tsx b/apps/web/src/components/AppSidebarLayout.tsx
+index a1431069..f91e5bf4 100644
+--- a/apps/web/src/components/AppSidebarLayout.tsx
++++ b/apps/web/src/components/AppSidebarLayout.tsx
+@@ -43,6 +43,10 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
+ import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
+ import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
+ import ThreadSidebar from "./Sidebar";
++import {
++  COLLAPSED_ICON_RAIL_WIDTH,
++  CollapsedSidebarIconRail,
++} from "./sidebar/CollapsedSidebarIconRail";
+ import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
+ import { isAppModalPage } from "./sidebar/mainAppLocation";
+ import type { SidebarRouteReveal } from "./sidebar/routeReveal";
+@@ -470,6 +474,7 @@ export function AppSidebarLayout({
+   ) as CSSProperties;
+   const sidebarProviderStyle = {
+     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
++    "--sidebar-icon-rail-width": showSidebar ? COLLAPSED_ICON_RAIL_WIDTH : "0px",
+     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
+     ...windowControlsInsetStyle,
+   } as CSSProperties;
+@@ -478,6 +483,7 @@ export function AppSidebarLayout({
+     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
+       <SidebarProvider
+         className="h-dvh! min-h-0!"
++        data-collapsed-icon-rail={showSidebar ? "true" : undefined}
+         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
+         data-window-fullscreen={isWindowFullscreen ? "" : undefined}
+         storageKey="chat_thread_sidebar_open"
+@@ -489,6 +495,7 @@ export function AppSidebarLayout({
+             <Sidebar
+               side="left"
+               collapsible="offcanvas"
++              collapsedRailWidth={COLLAPSED_ICON_RAIL_WIDTH}
+               data-app-sidebar=""
+               {...sidebarArea}
+               role="navigation"
+@@ -508,6 +515,7 @@ export function AppSidebarLayout({
+               <ThreadSidebar routeReveal={sidebarRouteReveal} />
+               <SidebarRail onDoubleClick={resetSidebarWidth} />
+             </Sidebar>
++            <CollapsedSidebarIconRail />
+           </>
+         ) : null}
+         {children}
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 00df0acc..97133429 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -12,8 +12,6 @@ import {
+ import { discardComposerDraft } from "../lib/discardComposerDraft";
+ import { requestCustomSnooze } from "./customSnoozeDialogStore";
+ import { useAtomValue } from "@effect/atom-react";
+-import * as Option from "effect/Option";
+-import { Atom } from "effect/reactivity";
+ import * as Schema from "effect/Schema";
+ import {
+   DndContext,
+@@ -34,7 +32,6 @@ import {
+ } from "@t3tools/client-runtime/state/thread-settled";
+ import {
+   asLaunchingThread,
+-  createInboxReturnTracker,
+   inboxActiveOrder,
+   isThreadWorking,
+ } from "@t3tools/client-runtime/state/thread-inbox";
+@@ -164,7 +161,6 @@ import {
+   useQuietThreadShells,
+   readEnvironmentThreadGroupsEnabled,
+ } from "../state/entities";
+-import { environmentPresentations } from "../state/presentation";
+ import { primaryServerKeybindingsAtom } from "../state/server";
+ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
+ import { threadEnvironment } from "../state/threads";
+@@ -240,7 +236,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
+ import { createSidebarListMotion } from "./Sidebar.motion";
+ import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
+ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
+-import { deriveProviderEntriesByEnvironment } from "../providerInstances";
++import { sidebarProviderEntriesAtom } from "./sidebar/sidebarProviderEntries";
+ import { useStableCallback } from "../hooks/useStableCallback";
+ import {
+   resolveSidebarRouteReveal,
+@@ -267,6 +263,7 @@ import {
+   SidebarThreadGroup,
+   useSidebarOutlines,
+ } from "./sidebar/SidebarThreadGroup";
++import { sidebarInboxReturns } from "./sidebar/collapsedIconRail.logic";
+ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+ import { onNavigationBlocked } from "../lib/navigationBlockers";
+@@ -312,54 +309,7 @@ declare module "@tanstack/react-router" {
+ 
+ let nextFileDropNavigationId = 0;
+ 
+-function sameSidebarProviderEntries(
+-  left: ReadonlyMap<string, SidebarProviderEntry>,
+-  right: ReadonlyMap<string, SidebarProviderEntry>,
+-): boolean {
+-  if (left.size !== right.size) return false;
+-  for (const [instanceId, entry] of right) {
+-    const other = left.get(instanceId);
+-    if (
+-      other === undefined ||
+-      other.driverKind !== entry.driverKind ||
+-      other.enabled !== entry.enabled ||
+-      other.displayName !== entry.displayName ||
+-      other.accentColor !== entry.accentColor ||
+-      other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
+-      other.acpRegistryIconUrl !== entry.acpRegistryIconUrl ||
+-      other.models !== entry.models
+-    ) {
+-      return false;
+-    }
+-  }
+-  return true;
+-}
+-
+-// Resolve providers per environment because default instance ids collide across environments.
+-export const sidebarProviderEntriesAtom = Atom.make((get) => {
+-  const providersByEnvironment = get(environmentPresentations.providersByEnvironmentAtom);
+-  const derived = deriveProviderEntriesByEnvironment(
+-    [...get(environmentPresentations.serverConfigsAtom)].map(
+-      ([environmentId, config]) =>
+-        [environmentId, providersByEnvironment.get(environmentId) ?? [], config.settings] as const,
+-    ),
+-  );
+-  const previous = Option.getOrNull(
+-    get.self<ReadonlyMap<string, ReadonlyMap<string, SidebarProviderEntry>>>(),
+-  );
+-  const next = new Map<string, ReadonlyMap<string, SidebarProviderEntry>>();
+-  let changed = previous === null || previous.size !== derived.size;
+-  for (const [environmentId, entries] of derived) {
+-    const prior = previous?.get(environmentId);
+-    if (prior !== undefined && sameSidebarProviderEntries(prior, entries)) {
+-      next.set(environmentId, prior);
+-    } else {
+-      next.set(environmentId, entries);
+-      changed = true;
+-    }
+-  }
+-  return !changed && previous !== null ? previous : next;
+-}).pipe(Atom.withLabel("sidebar-provider-entries"));
++export { sidebarProviderEntriesAtom };
+ 
+ // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
+ const MemoSortableThreadRow = memo(SortableThreadRow);
+@@ -413,7 +363,7 @@ const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
+ const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
+ const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
+ 
+-const inboxReturns = createInboxReturnTracker();
++const inboxReturns = sidebarInboxReturns;
+ 
+ type SidebarOptimisticDrop = {
+   readonly key: string;
+diff --git a/apps/web/src/components/ui/dialog.tsx b/apps/web/src/components/ui/dialog.tsx
+index c3ac8845..f7715df8 100644
+--- a/apps/web/src/components/ui/dialog.tsx
++++ b/apps/web/src/components/ui/dialog.tsx
+@@ -174,6 +174,7 @@ function DialogPopup({
+           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
+           className,
+         )}
++        data-media-dialog={variant === "media" ? "true" : undefined}
+         data-slot="dialog-popup"
+         initialFocus={initialFocus}
+         finalFocus={fallbackFinalFocus}
+diff --git a/apps/web/src/components/ui/sidebar.tsx b/apps/web/src/components/ui/sidebar.tsx
+index b29b15f7..8b60013d 100644
+--- a/apps/web/src/components/ui/sidebar.tsx
++++ b/apps/web/src/components/ui/sidebar.tsx
+@@ -301,6 +301,7 @@ function Sidebar({
+   side = "left",
+   variant = "sidebar",
+   collapsible = "offcanvas",
++  collapsedRailWidth,
+   resizable = false,
+   className,
+   children,
+@@ -309,6 +310,7 @@ function Sidebar({
+   side?: "left" | "right";
+   variant?: "sidebar" | "floating" | "inset";
+   collapsible?: "offcanvas" | "icon" | "none";
++  collapsedRailWidth?: string;
+   resizable?: boolean | SidebarResizableOptions;
+ }) {
+   const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
+@@ -407,7 +409,9 @@ function Sidebar({
+           className={cn(
+             "relative w-(--sidebar-width) bg-transparent",
+             "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
+-            "group-data-[collapsible=offcanvas]:w-0",
++            collapsedRailWidth
++              ? "group-data-[collapsible=offcanvas]:w-(--sidebar-icon-rail-width,0px)"
++              : "group-data-[collapsible=offcanvas]:w-0",
+             "group-data-[side=right]:rotate-180",
+             variant === "floating" || variant === "inset"
+               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
+@@ -439,9 +443,10 @@ function Sidebar({
+           </div>
+         </div>
+       </div>
+-      {offcanvasCollapsed && side === "left" && resolvedResizable?.collapseOnResize && (
+-        <SidebarRestoreHandle options={resolvedResizable} />
+-      )}
++      {offcanvasCollapsed &&
++        !collapsedRailWidth &&
++        side === "left" &&
++        resolvedResizable?.collapseOnResize && <SidebarRestoreHandle options={resolvedResizable} />}
+     </SidebarInstanceContext>
+   );
+ }
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+index ae43e5fc..78553953 100644
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -270,6 +270,21 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --color-diff-deletion-foreground: var(--diff-deletion-foreground);
+   --color-info-foreground: var(--info-foreground);
+   --color-info: var(--info);
++  --color-rail-working: var(--rail-working);
++  --color-rail-working-foreground: var(--rail-working-foreground);
++  --color-rail-working-badge-foreground: var(--rail-working-badge-foreground);
++  --color-rail-critical: var(--rail-critical);
++  --color-rail-critical-foreground: var(--rail-critical-foreground);
++  --color-rail-critical-surface: var(--rail-critical-surface);
++  --color-rail-critical-badge-foreground: var(--rail-critical-badge-foreground);
++  --color-rail-attention: var(--rail-attention);
++  --color-rail-attention-foreground: var(--rail-attention-foreground);
++  --color-rail-attention-surface: var(--rail-attention-surface);
++  --color-rail-attention-badge-foreground: var(--rail-attention-badge-foreground);
++  --color-rail-snoozed: var(--rail-snoozed);
++  --color-rail-snoozed-foreground: var(--rail-snoozed-foreground);
++  --color-rail-snoozed-surface: var(--rail-snoozed-surface);
++  --color-rail-group: var(--rail-group);
+   --color-guest: var(--guest);
+   --color-guest-foreground: var(--guest-foreground);
+   --color-guest-surface: var(--guest-surface);
+@@ -1297,6 +1312,22 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+   --warning: var(--color-amber-500);
+   --warning-foreground: var(--color-amber-700);
+   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
++  /* Collapsed icon rail status tokens keep vivid contrast across muted or monochrome themes. */
++  --rail-working: var(--color-emerald-500);
++  --rail-working-foreground: var(--color-emerald-600);
++  --rail-working-badge-foreground: var(--color-zinc-950);
++  --rail-critical: var(--color-rose-500);
++  --rail-critical-foreground: var(--color-rose-600);
++  --rail-critical-surface: color-mix(in srgb, var(--rail-critical) 14%, transparent);
++  --rail-critical-badge-foreground: var(--color-white);
++  --rail-attention: var(--color-amber-500);
++  --rail-attention-foreground: var(--color-amber-700);
++  --rail-attention-surface: color-mix(in srgb, var(--rail-attention) 14%, transparent);
++  --rail-attention-badge-foreground: var(--color-zinc-950);
++  --rail-snoozed: var(--color-sky-500);
++  --rail-snoozed-foreground: var(--color-sky-600);
++  --rail-snoozed-surface: color-mix(in srgb, var(--rail-snoozed) 14%, transparent);
++  --rail-group: var(--color-violet-600);
+   --update: var(--primary);
+   --update-foreground: var(--primary);
+   /* Keep every sidebar primitive on the same light surface hierarchy, including
+@@ -1351,6 +1382,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
+     --success-foreground: var(--color-emerald-400);
+     --warning-foreground: var(--color-amber-400);
+     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
++    --rail-working-foreground: var(--color-emerald-400);
++    --rail-critical-foreground: var(--color-rose-400);
++    --rail-critical-surface: color-mix(in srgb, var(--rail-critical) 18%, transparent);
++    --rail-attention-foreground: var(--color-amber-300);
++    --rail-attention-surface: color-mix(in srgb, var(--rail-attention) 18%, transparent);
++    --rail-snoozed-foreground: var(--color-sky-400);
++    --rail-snoozed-surface: color-mix(in srgb, var(--rail-snoozed) 18%, transparent);
++    --rail-group: var(--color-violet-400);
+     --update-foreground: var(--color-blue-400);
+     --sidebar: var(--card);
+     --sidebar-control-surface: var(--muted);
+diff --git a/apps/web/src/workspaceTitlebar.ts b/apps/web/src/workspaceTitlebar.ts
+index e8362c92..d7088890 100644
+--- a/apps/web/src/workspaceTitlebar.ts
++++ b/apps/web/src/workspaceTitlebar.ts
+@@ -1,4 +1,5 @@
+ // Match the sidebar gap during a drag, before pointer-up commits its visibility.
+ // A macOS thread pop-out has no sidebar, so its title bar starts after the native window buttons.
++// When the desktop collapsed icon rail occupies the left edge, subtract its width so headers stay aligned.
+ export const COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS =
+-  "[[data-popout-window-buttons]_&]:pl-[var(--desktop-window-controls-inset,90px)] [[data-sidebar-state=collapsed]:not([data-sidebar-drag-state=expanded])_&]:pl-[var(--workspace-titlebar-content-left)] [[data-sidebar-drag-state=collapsed]_&]:pl-[var(--workspace-titlebar-content-left)] max-md:[[data-sidebar-state=expanded]_&]:pl-[var(--workspace-titlebar-content-left)] [[data-sidebar-drag-state]_&]:transition-none!";
++  "[[data-popout-window-buttons]_&]:pl-[var(--desktop-window-controls-inset,90px)] [[data-sidebar-state=collapsed]:not([data-sidebar-drag-state=expanded])_&]:pl-[var(--workspace-titlebar-content-left)] md:[[data-collapsed-icon-rail=true][data-sidebar-state=collapsed]:not([data-sidebar-drag-state=expanded])_&]:pl-[max(0px,calc(var(--workspace-titlebar-content-left)-var(--sidebar-icon-rail-width,0px)))] [[data-sidebar-drag-state=collapsed]_&]:pl-[var(--workspace-titlebar-content-left)] md:[[data-collapsed-icon-rail=true][data-sidebar-drag-state=collapsed]_&]:pl-[max(0px,calc(var(--workspace-titlebar-content-left)-var(--sidebar-icon-rail-width,0px)))] max-md:[[data-sidebar-state=expanded]_&]:pl-[var(--workspace-titlebar-content-left)] [[data-sidebar-drag-state]_&]:transition-none!";

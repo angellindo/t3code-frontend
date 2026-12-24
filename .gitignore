@@ -1,0 +1,11 @@
+# Local build outputs and cloned upstream workspace
+.workspace/
+dist/
+
+# Local environment overrides
+.env
+.env.local
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
