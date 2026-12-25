@@ -2,6 +2,8 @@
 
 Replaces T3 Code's `0px` offcanvas collapsed sidebar on desktop with a `56px` (`3.5rem`) **IconRail** so thread state remains visible while the sidebar is collapsed.
 
+![Collapsed Sidebar IconRail Preview](../../docs/assets/collapsed-icon-rail-preview.png)
+
 ## What it adds
 - **Top-to-bottom section parity with the expanded sidebar**: New thread, conditional **Needs your action** alert (`Alt+Shift+N`), **Thread Groups** at the top, then **Active**, **Working**, **Snoozed**, and **Settled** with live badges and pulsing severity dots.
 - **Exact row ordering & rich popovers**: Shares `sidebarInboxReturns` with `Sidebar.tsx`; each popover row displays thread title, `[ProjectFavicon] Project · [MachineIcon] Machine`, relative timestamp, and native provider logos (`SidebarProviderStack`).

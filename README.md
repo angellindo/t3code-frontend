@@ -2,6 +2,8 @@
 
 Modular, toggleable frontend enhancements for [T3 Code](https://github.com/pingdotgg/t3code) without maintaining a full fork of the desktop application.
 
+![T3 Code Custom Frontend — Collapsed IconRail Preview](docs/assets/collapsed-icon-rail-preview.png)
+
 > **Agent-First Repository:** You do **not** need to install or configure this manually. Point your AI coding agent (Claude Code, Codex, Antigravity, etc.) at this repository—[`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md) define the agent's behavior and route it to the `t3code-custom-frontend` skill and `docs/references/` technical guides to install prerequisites, match your T3 Code version, build & test the bundle, and hand you the exact folder path for T3 Code Desktop.
 
 ---
@@ -42,11 +44,13 @@ t3code-frontend/
 ├── CLAUDE.md                        # Claude Code behavioral entrypoint (@AGENTS.md)
 ├── .agents/skills/t3code-custom-frontend/SKILL.md  # Skill for Codex / Antigravity / generic agents
 ├── .claude/skills/t3code-custom-frontend/SKILL.md  # Skill for Claude Code
-├── docs/references/
-│   ├── install.md                   # End-to-end installation guide (Linux/macOS/WSL/Windows)
-│   ├── features.md                  # Toggle, sub-options, remove & add features
-│   ├── upgrade.md                   # Upgrade & patch sync against new T3 Code versions
-│   └── troubleshooting.md           # Common issues & fixes
+├── docs/
+│   ├── assets/collapsed-icon-rail-preview.png      # Real component preview for GitHub README
+│   └── references/
+│       ├── install.md               # End-to-end installation guide (Linux/macOS/WSL/Windows)
+│       ├── features.md              # Toggle, sub-options, remove & add features
+│       ├── upgrade.md               # Upgrade & patch sync against new T3 Code versions
+│       └── troubleshooting.md       # Common issues & fixes
 ├── features.json                    # Pinned upstream T3 Code tag + enabled features & options
 ├── .env.example                     # Machine-local override template (.env / .env.local gitignored)
 ├── features/
